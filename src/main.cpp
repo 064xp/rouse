@@ -14,20 +14,19 @@
 #define LED_PIN 8
 
 void setup() {
-  Serial.begin(115200);
-  pinMode(LED_PIN, OUTPUT);
+    Serial.begin(115200);
+    pinMode(LED_PIN, OUTPUT);
 
-  if (String(WIFI_SSID).isEmpty() || String(WIFI_PASSWORD).isEmpty()) {
-    Serial.println("WiFi credentials not set at build time");
-  } else if (!wifi_connect(WIFI_SSID, WIFI_PASSWORD)) {
-    Serial.println("WiFi connect failed");
-  } else {
-  }
+    if (String(WIFI_SSID).isEmpty() || String(WIFI_PASSWORD).isEmpty()) {
+        Serial.println("WiFi credentials not set at build time");
+    } else if (!wifi_connect(WIFI_SSID, WIFI_PASSWORD)) {
+        Serial.println("WiFi connect failed");
+    }
 }
 
 void loop() {
-  digitalWrite(LED_PIN, HIGH);
-  delay(500);
-  digitalWrite(LED_PIN, LOW);
-  delay(500);
+    digitalWrite(LED_PIN, HIGH);
+    delay(500);
+    digitalWrite(LED_PIN, LOW);
+    delay(500);
 }
