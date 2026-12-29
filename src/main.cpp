@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include "monitored_device.h"
 #include "wifi_helper.h"
 
 // WIFI_SSID and WIFI_PASSWORD are injected via build_flags from the environment.
@@ -22,6 +23,12 @@ void setup() {
     } else if (!wifi_connect(WIFI_SSID, WIFI_PASSWORD)) {
         Serial.println("WiFi connect failed");
     }
+
+    // Test: create a monitored device, resolve its MAC via ARP and print it.
+    MonitoredDevice device(IPAddress(192, 168, 1, 82), "yam", 5000, 30000);
+    const auto &mac = device.mac();
+    Serial.printf("MAC: %02X:%02X:%02X:%02X:%02X:%02X\n", mac[0], mac[1],
+                  mac[2], mac[3], mac[4], mac[5]);
 }
 
 void loop() {
