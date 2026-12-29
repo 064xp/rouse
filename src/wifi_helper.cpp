@@ -1,11 +1,26 @@
 #include "wifi_helper.h"
 
 #include <WiFi.h>
+#include <WiFiUdp.h>
 #include <esp_netif.h>
 #include <esp_netif_net_stack.h>
 #include <lwip/etharp.h>
 #include <lwip/tcpip.h>
 #include <cstring>
+
+static WiFiUDP udp;
+
+// Prints a WoL magic packet grouped into its 6-byte sync and MAC fields.
+static void print_wol_packet(const uint8_t *packet, size_t length) {
+    Serial.printf("WoL packet (%u bytes):\n", static_cast<unsigned>(length));
+    for (size_t i = 0; i < length; i += 6) {
+        Serial.print(i == 0 ? "  sync: " : "  mac:  ");
+        for (size_t j = 0; j < 6 && i + j < length; j++) {
+            Serial.printf("%02X ", packet[i + j]);
+        }
+        Serial.println();
+    }
+}
 
 bool wifi_connect(const char *ssid, const char *password,
                   unsigned long timeout_ms) {
@@ -24,6 +39,15 @@ bool wifi_connect(const char *ssid, const char *password,
 }
 
 bool wifi_is_connected() { return WiFi.status() == WL_CONNECTED; }
+
+// Returns the current WiFi subnet's broadcast address, or 0.0.0.0 when not
+// connected.
+IPAddress wifi_broadcast_ip() {
+    if (!wifi_is_connected()) {
+        return IPAddress();
+    }
+    return WiFi.broadcastIP();
+}
 
 // Sends an ARP request for ip on the STA interface and polls the ARP table for
 // its MAC up to timeout_ms. Returns true and fills mac on success.
@@ -84,4 +108,28 @@ bool wifi_resolve_mac(
     }
 
     return false;
+}
+
+bool wifi_send_wol(const std::array<uint8_t, 6> &mac) {
+    uint8_t packet[102];
+    memset(packet, 0xFF, 6);
+
+    for (int i = 0; i < 16; i++) {
+        memcpy(packet + 6 + i * 6, mac.data(), 6);
+    }
+
+    print_wol_packet(packet, sizeof(packet));
+
+    IPAddress broadcast = wifi_broadcast_ip();
+    if (broadcast == IPAddress()) {
+        return false;
+    }
+
+    if (!udp.beginPacket(broadcast, 9)) {
+        return false;
+    }
+    if (udp.write(packet, sizeof(packet)) != sizeof(packet)) {
+        return false;
+    }
+    return udp.endPacket() != 0;
 }

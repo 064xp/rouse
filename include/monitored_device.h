@@ -24,6 +24,12 @@ class MonitoredDevice {
     const std::array<uint8_t, 6> &mac() const { return mac_; }
 
   private:
+    // Returns true if any byte of the MAC address is non-zero.
+    bool isMacSet() const;
+
+    // Attempts ARP resolution if the MAC address is not set yet.
+    void resolveMacIfNeeded();
+
     IPAddress ip_;
     std::array<uint8_t, 6> mac_;
     String name_;
@@ -32,6 +38,7 @@ class MonitoredDevice {
 
     // Timers and counters.
     unsigned long lastPingAt_;
-    unsigned long pingCount_;
+    unsigned long lastSuccessfulPingAt_;
+    unsigned long lastWoLPacketAt_;
     bool online_;
 };
