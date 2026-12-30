@@ -51,7 +51,7 @@ static const char SAVED_HTML[] = R"rawliteral(<!DOCTYPE html>
 </html>
 )rawliteral";
 
-bool wifi_provisioning_load(String &ssid, String &password) {
+bool wifiProvisioningLoad(String &ssid, String &password) {
     Preferences prefs;
     if (!prefs.begin(PREF_NAMESPACE, true)) {
         return false;
@@ -62,7 +62,7 @@ bool wifi_provisioning_load(String &ssid, String &password) {
     return !ssid.isEmpty();
 }
 
-bool wifi_provisioning_run_portal(String &ssid, String &password) {
+bool wifiProvisioningRunPortal(String &ssid, String &password) {
     WiFi.mode(WIFI_AP);
     if (!WiFi.softAP(AP_SSID)) {
         Serial.println("Failed to start configuration access point");

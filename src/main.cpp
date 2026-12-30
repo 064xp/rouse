@@ -5,7 +5,7 @@
 #include "wifi_helper.h"
 #include "wifi_provisioning.h"
 
-static MonitoredDevice *devices[device_store::MAX_DEVICES] = {nullptr};
+static MonitoredDevice *devices[deviceStore::MAX_DEVICES] = {nullptr};
 static size_t deviceCount = 0;
 
 void setup() {
@@ -15,9 +15,9 @@ void setup() {
     String password;
     bool connected = false;
 
-    if (wifi_provisioning_load(ssid, password)) {
+    if (wifiProvisioningLoad(ssid, password)) {
         Serial.printf("Connecting to WiFi network %s\n", ssid.c_str());
-        connected = wifi_connect(ssid.c_str(), password.c_str());
+        connected = wifiConnect(ssid.c_str(), password.c_str());
         if (!connected) {
             Serial.println("WiFi connect failed");
         }
@@ -26,19 +26,19 @@ void setup() {
     }
 
     while (!connected) {
-        if (!wifi_provisioning_run_portal(ssid, password)) {
+        if (!wifiProvisioningRunPortal(ssid, password)) {
             Serial.println("WiFi provisioning failed; retrying");
             delay(1000);
             continue;
         }
         Serial.printf("Connecting to WiFi network %s\n", ssid.c_str());
-        connected = wifi_connect(ssid.c_str(), password.c_str());
+        connected = wifiConnect(ssid.c_str(), password.c_str());
         if (!connected) {
             Serial.println("WiFi connect failed; restarting portal");
         }
     }
 
-    deviceCount = load_monitored_devices(devices, device_store::MAX_DEVICES);
+    deviceCount = loadMonitoredDevices(devices, deviceStore::MAX_DEVICES);
 }
 
 void loop() {

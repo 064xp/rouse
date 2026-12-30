@@ -6,21 +6,21 @@
 
 // Connects to the given access point, blocking until connected or timed out.
 // Returns true on success.
-bool wifi_connect(const char *ssid, const char *password,
-                  unsigned long timeout_ms = 15000);
+bool wifiConnect(const char *ssid, const char *password,
+                 unsigned long timeoutMs = 15000);
 
 // Returns true if currently associated with an access point.
-bool wifi_is_connected();
+bool wifiIsConnected();
 
 // Returns the broadcast address of the current WiFi network, or 0.0.0.0 if
 // not connected.
-IPAddress wifi_broadcast_ip();
+IPAddress wifiBroadcastIp();
 
-// Resolves the MAC address of ip via ARP, blocking up to timeout_ms.
+// Resolves the MAC address of ip via ARP, blocking up to timeoutMs.
 // Stores the result in mac and returns true on success.
-bool wifi_resolve_mac(const IPAddress &ip, std::array<uint8_t, 6> &mac,
-                      unsigned long timeout_ms = 3000);
+bool wifiResolveMac(const IPAddress &ip, std::array<uint8_t, 6> &mac,
+                    unsigned long timeoutMs = 3000);
 
 // Sends a Wake-on-LAN magic packet for mac on the local network.
 // Returns true if the packet was sent.
-bool wifi_send_wol(const std::array<uint8_t, 6> &mac);
+bool wifiSendWol(const std::array<uint8_t, 6> &mac);

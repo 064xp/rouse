@@ -42,7 +42,7 @@ void MonitoredDevice::resolveMacIfNeeded() {
         return;
     }
 
-    if (wifi_resolve_mac(ip_, mac_)) {
+    if (wifiResolveMac(ip_, mac_)) {
         Serial.printf("Resolved MAC for %s: %02X:%02X:%02X:%02X:%02X:%02X\n",
                       name_.c_str(), mac_[0], mac_[1], mac_[2], mac_[3],
                       mac_[4], mac_[5]);
@@ -99,7 +99,7 @@ void MonitoredDevice::monitor() {
                name_.c_str()
             );
         } else {
-            bool wolSent = wifi_send_wol(mac_);
+            bool wolSent = wifiSendWol(mac_);
 
             if (!wolSent) {
                 Serial.printf(
@@ -118,18 +118,18 @@ void MonitoredDevice::monitor() {
     }
 }
 
-size_t load_monitored_devices(MonitoredDevice *out[], size_t max_devices) {
-    if (out == nullptr || max_devices == 0) {
+size_t loadMonitoredDevices(MonitoredDevice *out[], size_t maxDevices) {
+    if (out == nullptr || maxDevices == 0) {
         return 0;
     }
 
-    device_store::DeviceRecord records[device_store::MAX_DEVICES];
+    deviceStore::DeviceRecord records[deviceStore::MAX_DEVICES];
     const size_t count =
-        device_store::load_all(records, device_store::MAX_DEVICES);
+        deviceStore::loadAll(records, deviceStore::MAX_DEVICES);
 
     size_t loaded = 0;
-    for (size_t i = 0; i < count && loaded < max_devices; i++) {
-        const device_store::DeviceRecord &rec = records[i];
+    for (size_t i = 0; i < count && loaded < maxDevices; i++) {
+        const deviceStore::DeviceRecord &rec = records[i];
 
         IPAddress ip(rec.ip[0], rec.ip[1], rec.ip[2], rec.ip[3]);
         std::array<uint8_t, 6> mac;

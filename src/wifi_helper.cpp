@@ -11,7 +11,7 @@
 static WiFiUDP udp;
 
 // Prints a WoL magic packet grouped into its 6-byte sync and MAC fields.
-static void print_wol_packet(const uint8_t *packet, size_t length) {
+static void printWolPacket(const uint8_t *packet, size_t length) {
     Serial.printf("WoL packet (%u bytes):\n", static_cast<unsigned>(length));
     for (size_t i = 0; i < length; i += 6) {
         Serial.print(i == 0 ? "  sync: " : "  mac:  ");
@@ -22,14 +22,14 @@ static void print_wol_packet(const uint8_t *packet, size_t length) {
     }
 }
 
-bool wifi_connect(const char *ssid, const char *password,
-                  unsigned long timeout_ms) {
+bool wifiConnect(const char *ssid, const char *password,
+                 unsigned long timeoutMs) {
     WiFi.mode(WIFI_STA);
     WiFi.begin(ssid, password);
 
     const unsigned long start = millis();
     while (WiFi.status() != WL_CONNECTED) {
-        if (millis() - start >= timeout_ms) {
+        if (millis() - start >= timeoutMs) {
             return false;
         }
         delay(250);
@@ -38,34 +38,34 @@ bool wifi_connect(const char *ssid, const char *password,
     return true;
 }
 
-bool wifi_is_connected() { return WiFi.status() == WL_CONNECTED; }
+bool wifiIsConnected() { return WiFi.status() == WL_CONNECTED; }
 
 // Returns the current WiFi subnet's broadcast address, or 0.0.0.0 when not
 // connected.
-IPAddress wifi_broadcast_ip() {
-    if (!wifi_is_connected()) {
+IPAddress wifiBroadcastIp() {
+    if (!wifiIsConnected()) {
         return IPAddress();
     }
     return WiFi.broadcastIP();
 }
 
 // Sends an ARP request for ip on the STA interface and polls the ARP table for
-// its MAC up to timeout_ms. Returns true and fills mac on success.
-bool wifi_resolve_mac(
+// its MAC up to timeoutMs. Returns true and fills mac on success.
+bool wifiResolveMac(
     const IPAddress &ip,
     std::array<uint8_t, 6> &mac,
-    unsigned long timeout_ms
+    unsigned long timeoutMs
 ) {
     // Get the ESP's WiFi station interface
-    esp_netif_t *esp_netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+    esp_netif_t *espNetif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
 
-    if (!esp_netif) {
+    if (!espNetif) {
         return false;
     }
 
     // Get the underlying lwIP network interface
     struct netif *sta = static_cast<struct netif *>(
-        esp_netif_get_netif_impl(esp_netif)
+        esp_netif_get_netif_impl(espNetif)
     );
     if (!sta) {
         return false;
@@ -82,20 +82,20 @@ bool wifi_resolve_mac(
 
     // Poll the ARP table until we find the MAC for the IP we queried
     const unsigned long start = millis();
-    while (millis() - start < timeout_ms) {
+    while (millis() - start < timeoutMs) {
         bool resolved = false;
 
         LOCK_TCPIP_CORE();
-        struct eth_addr *eth_ret = nullptr;
-        const ip4_addr_t *ip_ret = nullptr;
+        struct eth_addr *ethRet = nullptr;
+        const ip4_addr_t *ipRet = nullptr;
 
         if (
-            etharp_find_addr(sta, &target, &eth_ret, &ip_ret) >= 0 &&
-            eth_ret != nullptr
+            etharp_find_addr(sta, &target, &ethRet, &ipRet) >= 0 &&
+            ethRet != nullptr
         ) {
             static const struct eth_addr zero = {{0, 0, 0, 0, 0, 0}};
-            if (memcmp(eth_ret->addr, zero.addr, 6) != 0) {
-                memcpy(mac.data(), eth_ret->addr, 6);
+            if (memcmp(ethRet->addr, zero.addr, 6) != 0) {
+                memcpy(mac.data(), ethRet->addr, 6);
                 resolved = true;
             }
         }
@@ -110,7 +110,7 @@ bool wifi_resolve_mac(
     return false;
 }
 
-bool wifi_send_wol(const std::array<uint8_t, 6> &mac) {
+bool wifiSendWol(const std::array<uint8_t, 6> &mac) {
     uint8_t packet[102];
     memset(packet, 0xFF, 6);
 
@@ -118,9 +118,9 @@ bool wifi_send_wol(const std::array<uint8_t, 6> &mac) {
         memcpy(packet + 6 + i * 6, mac.data(), 6);
     }
 
-    print_wol_packet(packet, sizeof(packet));
+    printWolPacket(packet, sizeof(packet));
 
-    IPAddress broadcast = wifi_broadcast_ip();
+    IPAddress broadcast = wifiBroadcastIp();
     if (broadcast == IPAddress()) {
         return false;
     }

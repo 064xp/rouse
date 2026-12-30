@@ -47,4 +47,4 @@ class MonitoredDevice {
 
 // Loads persisted device records from NVS and constructs runtime instances
 // into out. Returns the number of devices loaded.
-size_t load_monitored_devices(MonitoredDevice *out[], size_t max_devices);
+size_t loadMonitoredDevices(MonitoredDevice *out[], size_t maxDevices);

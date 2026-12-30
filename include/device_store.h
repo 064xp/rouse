@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace device_store {
+namespace deviceStore {
 
 // Hard-coded device limit for now.
 constexpr size_t MAX_DEVICES = 20;
@@ -35,16 +35,16 @@ bool save(uint8_t slot, const DeviceRecord &rec);
 bool remove(uint8_t slot);
 
 // Returns the first unused slot, or -1 if all MAX_DEVICES slots are occupied.
-int find_free_slot();
+int findFreeSlot();
 
 // Saves rec into the first free slot. Returns the slot index or -1 on failure.
 int add(const DeviceRecord &rec);
 
-// Loads all valid records in slot order into out (up to max_records).
+// Loads all valid records in slot order into out (up to maxRecords).
 // Returns the number of records loaded.
-size_t load_all(DeviceRecord *out, size_t max_records);
+size_t loadAll(DeviceRecord *out, size_t maxRecords);
 
 // Removes all device records.
 bool clear();
 
-}  // namespace device_store
+}  // namespace deviceStore

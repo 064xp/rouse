@@ -2,23 +2,23 @@
 
 #include <Preferences.h>
 
-namespace device_store {
+namespace deviceStore {
 
 static const char *PREF_NAMESPACE = "devices";
 
-static void make_key(uint8_t slot, char *key, size_t key_len) {
-    snprintf(key, key_len, "d%u", static_cast<unsigned>(slot));
+static void makeKey(uint8_t slot, char *key, size_t keyLen) {
+    snprintf(key, keyLen, "d%u", static_cast<unsigned>(slot));
 }
 
-static bool valid_slot(uint8_t slot) { return slot < MAX_DEVICES; }
+static bool validSlot(uint8_t slot) { return slot < MAX_DEVICES; }
 
 bool load(uint8_t slot, DeviceRecord &out) {
-    if (!valid_slot(slot)) {
+    if (!validSlot(slot)) {
         return false;
     }
 
     char key[8];
-    make_key(slot, key, sizeof(key));
+    makeKey(slot, key, sizeof(key));
 
     Preferences prefs;
     if (!prefs.begin(PREF_NAMESPACE, true)) {
@@ -40,7 +40,7 @@ bool load(uint8_t slot, DeviceRecord &out) {
 }
 
 bool save(uint8_t slot, const DeviceRecord &rec) {
-    if (!valid_slot(slot)) {
+    if (!validSlot(slot)) {
         return false;
     }
 
@@ -48,7 +48,7 @@ bool save(uint8_t slot, const DeviceRecord &rec) {
     sanitized.name[NAME_LEN - 1] = '\0';
 
     char key[8];
-    make_key(slot, key, sizeof(key));
+    makeKey(slot, key, sizeof(key));
 
     Preferences prefs;
     if (!prefs.begin(PREF_NAMESPACE, false)) {
@@ -62,12 +62,12 @@ bool save(uint8_t slot, const DeviceRecord &rec) {
 }
 
 bool remove(uint8_t slot) {
-    if (!valid_slot(slot)) {
+    if (!validSlot(slot)) {
         return false;
     }
 
     char key[8];
-    make_key(slot, key, sizeof(key));
+    makeKey(slot, key, sizeof(key));
 
     Preferences prefs;
     if (!prefs.begin(PREF_NAMESPACE, false)) {
@@ -79,7 +79,7 @@ bool remove(uint8_t slot) {
     return ok;
 }
 
-int find_free_slot() {
+int findFreeSlot() {
     Preferences prefs;
     if (!prefs.begin(PREF_NAMESPACE, true)) {
         return 0;
@@ -87,7 +87,7 @@ int find_free_slot() {
 
     for (uint8_t slot = 0; slot < MAX_DEVICES; slot++) {
         char key[8];
-        make_key(slot, key, sizeof(key));
+        makeKey(slot, key, sizeof(key));
         if (!prefs.isKey(key)) {
             prefs.end();
             return slot;
@@ -99,7 +99,7 @@ int find_free_slot() {
 }
 
 int add(const DeviceRecord &rec) {
-    const int slot = find_free_slot();
+    const int slot = findFreeSlot();
     if (slot < 0) {
         return -1;
     }
@@ -109,8 +109,8 @@ int add(const DeviceRecord &rec) {
     return slot;
 }
 
-size_t load_all(DeviceRecord *out, size_t max_records) {
-    if (out == nullptr || max_records == 0) {
+size_t loadAll(DeviceRecord *out, size_t maxRecords) {
+    if (out == nullptr || maxRecords == 0) {
         return 0;
     }
 
@@ -120,9 +120,9 @@ size_t load_all(DeviceRecord *out, size_t max_records) {
     }
 
     size_t count = 0;
-    for (uint8_t slot = 0; slot < MAX_DEVICES && count < max_records; slot++) {
+    for (uint8_t slot = 0; slot < MAX_DEVICES && count < maxRecords; slot++) {
         char key[8];
-        make_key(slot, key, sizeof(key));
+        makeKey(slot, key, sizeof(key));
 
         if (prefs.getBytesLength(key) != sizeof(DeviceRecord)) {
             continue;
@@ -150,4 +150,4 @@ bool clear() {
     return ok;
 }
 
-}  // namespace device_store
+}  // namespace deviceStore
