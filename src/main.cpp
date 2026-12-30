@@ -42,8 +42,24 @@ void setup() {
 }
 
 void loop() {
+    const unsigned long pingNow = millis();
+
+    // Ping at most one device per loop iteration.
     for (size_t i = 0; i < deviceCount; i++) {
-        devices[i]->monitor();
+        if (devices[i]->isPingDue(pingNow)) {
+            devices[i]->ping();
+            break;
+        }
     }
-    delay(500);
+
+    // Refresh time after a potentially blocking ping so the WoL check does
+    // not compare against a stale timestamp.
+    const unsigned long wolNow = millis();
+
+    // WoL checks are non-blocking.
+    for (size_t i = 0; i < deviceCount; i++) {
+        devices[i]->serviceWol(wolNow);
+    }
+
+    delay(1);
 }

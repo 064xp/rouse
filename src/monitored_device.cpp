@@ -10,23 +10,23 @@
 
 static constexpr unsigned long DEFAULT_PING_INTERVAL_MS = 5000;
 static constexpr unsigned long DEFAULT_OFFLINE_THRESHOLD_MS = 30000;
+static constexpr unsigned long MAC_RESOLVE_TIMEOUT_MS = 200;
 
 MonitoredDevice::MonitoredDevice(const IPAddress &ip,
                                  const String &name,
                                  unsigned long pingIntervalMs,
                                  unsigned long offlineThresholdMs,
-                                 const std::array<uint8_t, 6> &mac)
+                                 const std::array<uint8_t, 6> &mac,
+                                 unsigned long initialPingDelayMs)
     : ip_(ip),
       mac_(mac),
       name_(name),
       pingIntervalMs_(pingIntervalMs),
       offlineThresholdMs_(offlineThresholdMs),
-      lastPingAt_(0),
+      nextPingAt_(millis() + initialPingDelayMs),
       lastSuccessfulPingAt_(millis()),
       lastWoLPacketAt_(0),
-      online_(false) {
-    resolveMacIfNeeded();
-}
+      online_(false) {}
 
 bool MonitoredDevice::isMacSet() const {
     for (uint8_t byte : mac_) {
@@ -42,7 +42,7 @@ void MonitoredDevice::resolveMacIfNeeded() {
         return;
     }
 
-    if (wifiResolveMac(ip_, mac_)) {
+    if (wifiResolveMac(ip_, mac_, MAC_RESOLVE_TIMEOUT_MS)) {
         Serial.printf("Resolved MAC for %s: %02X:%02X:%02X:%02X:%02X:%02X\n",
                       name_.c_str(), mac_[0], mac_[1], mac_[2], mac_[3],
                       mac_[4], mac_[5]);
@@ -51,71 +51,72 @@ void MonitoredDevice::resolveMacIfNeeded() {
     }
 }
 
-void MonitoredDevice::monitor() {
+bool MonitoredDevice::isPingDue(unsigned long now) const {
+    return static_cast<long>(now - nextPingAt_) >= 0;
+}
+
+void MonitoredDevice::ping() {
     unsigned long pingStart = millis();
+    bool pingOk = Ping.pingMs(ip_, 1, 100);
+    unsigned long pingEnd = millis();
 
-    // If a ping is due
-    if (lastPingAt_ == 0 or pingStart - lastPingAt_ >= pingIntervalMs_) {
-        bool pingOk = Ping.pingMs(ip_, 1, 100);
-        unsigned long pingEnd = millis();
-
-        if (pingOk) {
-            Serial.printf(
-                "Successfully pinged %s, response after %lu ms\n",
-                name_.c_str(),
-                pingEnd - pingStart
-            );
-            lastSuccessfulPingAt_ = pingEnd;
-            online_ = true;
-            resolveMacIfNeeded();
-        } else {
-            Serial.printf(
-                "Could not ping %s after %lu ms\n",
-                name_.c_str(),
-                pingEnd - pingStart
-            );
-            online_ = false;
-        }
-        lastPingAt_ = millis();
-    }
-
-    // If last successful ping is older than threshold, time to do something about it
-    unsigned long now = millis();
-    if (
-        now - lastSuccessfulPingAt_ >= offlineThresholdMs_ and
-        (
-            lastWoLPacketAt_ == 0 or
-            now - lastWoLPacketAt_ >= WOL_PACKET_FREQ_MS
-        )
-    ) {
+    if (pingOk) {
         Serial.printf(
-            "%s has been offline for more than %lu ms\n",
-            name_.c_str(), offlineThresholdMs_
+            "Successfully pinged %s, response after %lu ms\n",
+            name_.c_str(),
+            pingEnd - pingStart
         );
+        lastSuccessfulPingAt_ = pingEnd;
+        online_ = true;
+        resolveMacIfNeeded();
+    } else {
+        Serial.printf(
+            "Could not ping %s after %lu ms\n",
+            name_.c_str(),
+            pingEnd - pingStart
+        );
+        online_ = false;
+    }
 
-        if (!isMacSet()) {
+    nextPingAt_ = pingEnd + pingIntervalMs_;
+}
+
+void MonitoredDevice::serviceWol(unsigned long now) {
+    if (now - lastSuccessfulPingAt_ < offlineThresholdMs_) {
+        return;
+    }
+    if (lastWoLPacketAt_ != 0 &&
+        now - lastWoLPacketAt_ < WOL_PACKET_FREQ_MS) {
+        return;
+    }
+
+    Serial.printf(
+        "%s has been offline for more than %lu ms\n",
+        name_.c_str(), offlineThresholdMs_
+    );
+
+    if (!isMacSet()) {
+        Serial.printf(
+            "Cannot send WoL to %s: MAC not resolved\n",
+            name_.c_str()
+        );
+    } else {
+        bool wolSent = wifiSendWol(mac_);
+
+        if (!wolSent) {
             Serial.printf(
-                "Cannot send WoL to %s: MAC not resolved\n",
-               name_.c_str()
+                "Failed to send WoL packet to %s\n",
+                name_.c_str()
             );
         } else {
-            bool wolSent = wifiSendWol(mac_);
-
-            if (!wolSent) {
-                Serial.printf(
-                    "Failed to send WoL packet to %s\n",
-                    name_.c_str()
-                );
-            } else {
-                Serial.printf(
-                    "Sent WoL packet successfully to %s\n",
-                    name_.c_str()
-                );
-            }
+            Serial.printf(
+                "Sent WoL packet successfully to %s\n",
+                name_.c_str()
+            );
         }
-
-        lastWoLPacketAt_ = millis();
     }
+
+    lastWoLPacketAt_ = now;
 }
 
 size_t loadMonitoredDevices(MonitoredDevice *out[], size_t maxDevices) {
@@ -126,6 +127,7 @@ size_t loadMonitoredDevices(MonitoredDevice *out[], size_t maxDevices) {
     deviceStore::DeviceRecord records[deviceStore::MAX_DEVICES];
     const size_t count =
         deviceStore::loadAll(records, deviceStore::MAX_DEVICES);
+    const size_t deviceLimit = count < maxDevices ? count : maxDevices;
 
     size_t loaded = 0;
     for (size_t i = 0; i < count && loaded < maxDevices; i++) {
@@ -135,9 +137,14 @@ size_t loadMonitoredDevices(MonitoredDevice *out[], size_t maxDevices) {
         std::array<uint8_t, 6> mac;
         std::memcpy(mac.data(), rec.mac, mac.size());
 
+        // Spread the initial pings evenly across one ping interval.
+        const unsigned long initialPingDelayMs =
+            (static_cast<unsigned long>(loaded) * DEFAULT_PING_INTERVAL_MS) /
+            static_cast<unsigned long>(deviceLimit);
+
         out[loaded++] = new MonitoredDevice(
             ip, String(rec.name), DEFAULT_PING_INTERVAL_MS,
-            DEFAULT_OFFLINE_THRESHOLD_MS, mac);
+            DEFAULT_OFFLINE_THRESHOLD_MS, mac, initialPingDelayMs);
     }
 
     Serial.printf("Loaded %u device(s) from NVS\n",
