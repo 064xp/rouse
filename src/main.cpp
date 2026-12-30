@@ -1,23 +1,38 @@
 #include <Arduino.h>
 #include "monitored_device.h"
 #include "wifi_helper.h"
+#include "wifi_provisioning.h"
 
-// WIFI_SSID and WIFI_PASSWORD are injected via build_flags from the environment.
-#ifndef WIFI_SSID
-#error "WIFI_SSID is not set; export WIFI_SSID before building"
-#endif
-#ifndef WIFI_PASSWORD
-#error "WIFI_PASSWORD is not set; export WIFI_PASSWORD before building"
-#endif
-
+#include "wifi_provisioning.h"
 MonitoredDevice *device1 = nullptr;
 void setup() {
     Serial.begin(115200);
 
-    if (String(WIFI_SSID).isEmpty() || String(WIFI_PASSWORD).isEmpty()) {
-        Serial.println("WiFi credentials not set at build time");
-    } else if (!wifi_connect(WIFI_SSID, WIFI_PASSWORD)) {
-        Serial.println("WiFi connect failed");
+    String ssid;
+    String password;
+    bool connected = false;
+
+    if (wifi_provisioning_load(ssid, password)) {
+        Serial.printf("Connecting to WiFi network %s\n", ssid.c_str());
+        connected = wifi_connect(ssid.c_str(), password.c_str());
+        if (!connected) {
+            Serial.println("WiFi connect failed");
+        }
+    } else {
+        Serial.println("No WiFi credentials stored");
+    }
+
+    while (!connected) {
+        if (!wifi_provisioning_run_portal(ssid, password)) {
+            Serial.println("WiFi provisioning failed; retrying");
+            delay(1000);
+            continue;
+        }
+        Serial.printf("Connecting to WiFi network %s\n", ssid.c_str());
+        connected = wifi_connect(ssid.c_str(), password.c_str());
+        if (!connected) {
+            Serial.println("WiFi connect failed; restarting portal");
+        }
     }
 
     // Test: create a monitored device, resolve its MAC via ARP and print it.
