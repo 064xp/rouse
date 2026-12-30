@@ -24,7 +24,7 @@ static void printWolPacket(const uint8_t *packet, size_t length) {
 
 bool wifiConnect(const char *ssid, const char *password,
                  unsigned long timeoutMs) {
-    WiFi.mode(WIFI_STA);
+    WiFi.mode(WIFI_AP_STA);
     WiFi.begin(ssid, password);
 
     const unsigned long start = millis();

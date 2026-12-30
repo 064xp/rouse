@@ -25,19 +25,6 @@ void setup() {
         Serial.println("No WiFi credentials stored");
     }
 
-    while (!connected) {
-        if (!wifiProvisioningRunPortal(ssid, password)) {
-            Serial.println("WiFi provisioning failed; retrying");
-            delay(1000);
-            continue;
-        }
-        Serial.printf("Connecting to WiFi network %s\n", ssid.c_str());
-        connected = wifiConnect(ssid.c_str(), password.c_str());
-        if (!connected) {
-            Serial.println("WiFi connect failed; restarting portal");
-        }
-    }
-
     loadMonitoredDevices(devices, deviceStore::MAX_DEVICES);
 
     webUi::begin();
