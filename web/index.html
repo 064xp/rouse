@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rouse Devices</title>
+<link rel="stylesheet" href="/hud.css">
+</head>
+<body>
+<main class="stage">
+  <header class="stage-header">
+    <div class="stage-copy">
+      <p class="eyebrow"><span class="status-dot status-dot--live" aria-hidden="true"></span>Monitoring Active</p>
+      <h1 class="section-heading">Rouse Devices</h1>
+      <p class="lede">Device management interface.</p>
+    </div>
+    <div class="actions">
+      <button class="action" id="add-device" type="button" aria-label="Add device">Add Device<span class="action-dot" aria-hidden="true"></span></button>
+    </div>
+  </header>
+  <div class="bezel">
+    <section class="dark-panel">
+      <div class="table-wrap">
+        <table class="device-table">
+          <thead>
+            <tr><th>Name</th><th>IP</th><th>MAC</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="devices"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <p id="message" class="detail">Device list and controls coming soon.</p>
+</main>
+<template id="device-row-template">
+  <tr>
+    <td class="device-name"></td>
+    <td class="device-ip"></td>
+    <td class="device-mac"></td>
+    <td><span class="status-dot" aria-hidden="true"></span><span class="device-status small-label"></span></td>
+    <td><button class="secondary-button row-action" type="button" aria-label="Remove device">Remove</button></td>
+  </tr>
+</template>
+</body>
+</html>

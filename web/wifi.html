@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rouse WiFi Setup</title>
+<link rel="stylesheet" href="/hud.css">
+</head>
+<body>
+<main class="split-stage">
+  <section class="copy-panel">
+    <p class="eyebrow"><span class="status-dot status-dot--live" aria-hidden="true"></span>Setup AP Active</p>
+    <h1 class="section-heading">WiFi Setup</h1>
+    <p class="lede">Enter the credentials for your local WiFi network.</p>
+    <form class="form" method="POST" action="/save">
+      <div>
+        <label class="field-label" for="ssid">Network name (SSID)</label>
+        <input class="field" id="ssid" name="ssid" required maxlength="32" autocapitalize="none" autocomplete="off">
+      </div>
+      <div>
+        <label class="field-label" for="password">Password</label>
+        <input class="field" id="password" name="password" type="password" maxlength="64">
+      </div>
+      <div class="actions">
+        <button class="action" type="submit">Connect<span class="action-dot" aria-hidden="true"></span></button>
+      </div>
+    </form>
+  </section>
+  <aside class="art-panel" aria-hidden="true">
+    <svg class="orbit-art" viewBox="0 0 600 600" focusable="false">
+      <defs>
+        <path id="orbit1" d="M300,300 m-95,0 a95,95 0 1,1 190,0 a95,95 0 1,1 -190,0"/>
+        <path id="orbit2" d="M300,300 m-145,0 a145,145 0 1,1 290,0 a145,145 0 1,1 -290,0"/>
+        <path id="orbit3" d="M300,300 m-195,0 a195,195 0 1,1 390,0 a195,195 0 1,1 -390,0"/>
+        <path id="orbit4" d="M300,300 m-245,0 a245,245 0 1,1 490,0 a245,245 0 1,1 -490,0"/>
+      </defs>
+      <circle class="orbit-line" cx="300" cy="300" r="120"/>
+      <circle class="orbit-line" cx="300" cy="300" r="220"/>
+      <text class="orbit-text"><textPath href="#orbit1" startOffset="0%">ROUSE WIFI SETUP LOCAL NETWORK CREDENTIALS ROUSE WIFI SETUP</textPath></text>
+      <text class="orbit-text orbit-text--dim"><textPath href="#orbit2" startOffset="12%">WIFI PROVISIONING SECURE ACCESS POINT LOCAL NETWORK SETUP WIFI PROVISIONING</textPath></text>
+      <text class="orbit-text"><textPath href="#orbit3" startOffset="4%">ROUSE SYSTEMS CONNECT LOCAL NETWORK CREDENTIALS WIFI SETUP ROUSE SYSTEMS CONNECT</textPath></text>
+      <text class="orbit-text orbit-text--dim"><textPath href="#orbit4" startOffset="18%">SETUP WIFI PROVISIONING ROUSE LOCAL NETWORK SECURE ACCESS POINT WIFI SETUP</textPath></text>
+    </svg>
+  </aside>
+</main>
+</body>
+</html>

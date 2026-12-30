@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rouse WiFi Setup</title>
+<link rel="stylesheet" href="/hud.css">
+</head>
+<body>
+<main class="instrument-stage">
+  <div class="bezel">
+    <section class="dark-panel">
+      <p class="eyebrow"><span class="status-dot status-dot--live" aria-hidden="true"></span>Connection Sequence</p>
+      <h1 class="section-heading">Connecting to WiFi</h1>
+      <p id="status" class="status-text" role="status" aria-live="polite">Connecting...</p>
+      <p id="detail" class="status-detail"></p>
+      <div class="actions">
+        <a class="secondary-button" href="/">Back to WiFi setup</a>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+async function pollStatus() {
+  try {
+    const response = await fetch('/status');
+    const data = await response.json();
+
+    if (data.status === 'connected') {
+      document.getElementById('status').textContent =
+        'Connected to ' + data.ip;
+      window.location = '/';
+      return;
+    }
+
+    if (data.status === 'failed') {
+      document.getElementById('status').textContent =
+        'Failed to connect to WiFi';
+      document.getElementById('detail').textContent = data.message || '';
+      return;
+    }
+
+    document.getElementById('status').textContent = 'Connecting...';
+  } catch (error) {
+    document.getElementById('status').textContent = 'Waiting for device...';
+  }
+
+  setTimeout(pollStatus, 1000);
+}
+
+pollStatus();
+</script>
+</body>
+</html>
