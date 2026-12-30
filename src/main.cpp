@@ -1,10 +1,13 @@
 #include <Arduino.h>
+
+#include "device_store.h"
 #include "monitored_device.h"
 #include "wifi_helper.h"
 #include "wifi_provisioning.h"
 
-#include "wifi_provisioning.h"
-MonitoredDevice *device1 = nullptr;
+static MonitoredDevice *devices[device_store::MAX_DEVICES] = {nullptr};
+static size_t deviceCount = 0;
+
 void setup() {
     Serial.begin(115200);
 
@@ -35,17 +38,12 @@ void setup() {
         }
     }
 
-    // Test: create a monitored device, resolve its MAC via ARP and print it.
-    device1 =
-        new MonitoredDevice(IPAddress(192, 168, 1, 82), "yam", 5000, 30000);
-    const auto &mac = device1->mac();
-    Serial.printf("MAC: %02X:%02X:%02X:%02X:%02X:%02X\n", mac[0], mac[1],
-                  mac[2], mac[3], mac[4], mac[5]);
+    deviceCount = load_monitored_devices(devices, device_store::MAX_DEVICES);
 }
 
 void loop() {
-    if (device1 != nullptr) {
-        device1->monitor();
+    for (size_t i = 0; i < deviceCount; i++) {
+        devices[i]->monitor();
     }
     delay(500);
 }

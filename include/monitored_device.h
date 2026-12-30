@@ -8,12 +8,14 @@ class MonitoredDevice {
   public:
     // Creates a monitored device that pings ip every pingIntervalMs and is
     // considered offline after offlineThresholdMs without a reply.
-    // Resolves the device's MAC from ip via ARP during construction.
+    // If a non-zero MAC is provided it is used; otherwise the MAC is resolved
+    // from ip via ARP during construction.
     MonitoredDevice(
     const IPAddress &ip,
     const String &name,
     unsigned long pingIntervalMs,
-    unsigned long offlineThresholdMs
+    unsigned long offlineThresholdMs,
+    const std::array<uint8_t, 6> &mac = {0, 0, 0, 0, 0, 0}
 );
 
     // Called periodically: pings the device and sends a WoL packet if it has
@@ -42,3 +44,7 @@ class MonitoredDevice {
     unsigned long lastWoLPacketAt_;
     bool online_;
 };
+
+// Loads persisted device records from NVS and constructs runtime instances
+// into out. Returns the number of devices loaded.
+size_t load_monitored_devices(MonitoredDevice *out[], size_t max_devices);
