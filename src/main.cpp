@@ -2,11 +2,11 @@
 
 #include "device_store.h"
 #include "monitored_device.h"
+#include "web_ui.h"
 #include "wifi_helper.h"
 #include "wifi_provisioning.h"
 
 static MonitoredDevice *devices[deviceStore::MAX_DEVICES] = {nullptr};
-static size_t deviceCount = 0;
 
 void setup() {
     Serial.begin(115200);
@@ -38,16 +38,21 @@ void setup() {
         }
     }
 
-    deviceCount = loadMonitoredDevices(devices, deviceStore::MAX_DEVICES);
+    loadMonitoredDevices(devices, deviceStore::MAX_DEVICES);
+
+    webUi::begin();
 }
 
 void loop() {
+    webUi::handleClient();
+
     const unsigned long pingNow = millis();
 
     // Ping at most one device per loop iteration.
-    for (size_t i = 0; i < deviceCount; i++) {
-        if (devices[i]->isPingDue(pingNow)) {
-            devices[i]->ping();
+    for (size_t slot = 0; slot < deviceStore::MAX_DEVICES; slot++) {
+        MonitoredDevice *device = devices[slot];
+        if (device != nullptr && device->isPingDue(pingNow)) {
+            device->ping();
             break;
         }
     }
@@ -57,8 +62,11 @@ void loop() {
     const unsigned long wolNow = millis();
 
     // WoL checks are non-blocking.
-    for (size_t i = 0; i < deviceCount; i++) {
-        devices[i]->serviceWol(wolNow);
+    for (size_t slot = 0; slot < deviceStore::MAX_DEVICES; slot++) {
+        MonitoredDevice *device = devices[slot];
+        if (device != nullptr) {
+            device->serviceWol(wolNow);
+        }
     }
 
     delay(1);

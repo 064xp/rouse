@@ -54,6 +54,7 @@ class MonitoredDevice {
     bool online_;
 };
 
-// Loads persisted device records from NVS and constructs runtime instances
+// Loads persisted device records from NVS into the slot-indexed array out
+// (out[slot] is nullptr for empty slots). Returns the number loaded.
 // into out. Returns the number of devices loaded.
 size_t loadMonitoredDevices(MonitoredDevice *out[], size_t maxDevices);

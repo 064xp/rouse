@@ -124,14 +124,29 @@ size_t loadMonitoredDevices(MonitoredDevice *out[], size_t maxDevices) {
         return 0;
     }
 
-    deviceStore::DeviceRecord records[deviceStore::MAX_DEVICES];
-    const size_t count =
-        deviceStore::loadAll(records, deviceStore::MAX_DEVICES);
-    const size_t deviceLimit = count < maxDevices ? count : maxDevices;
+    const size_t slotLimit =
+        maxDevices < deviceStore::MAX_DEVICES ? maxDevices
+                                              : deviceStore::MAX_DEVICES;
+
+    for (size_t slot = 0; slot < slotLimit; slot++) {
+        out[slot] = nullptr;
+    }
+
+    // Count valid records first so initial pings can be staggered evenly.
+    size_t validCount = 0;
+    for (size_t slot = 0; slot < slotLimit; slot++) {
+        deviceStore::DeviceRecord rec;
+        if (deviceStore::load(static_cast<uint8_t>(slot), rec)) {
+            validCount++;
+        }
+    }
 
     size_t loaded = 0;
-    for (size_t i = 0; i < count && loaded < maxDevices; i++) {
-        const deviceStore::DeviceRecord &rec = records[i];
+    for (size_t slot = 0; slot < slotLimit; slot++) {
+        deviceStore::DeviceRecord rec;
+        if (!deviceStore::load(static_cast<uint8_t>(slot), rec)) {
+            continue;
+        }
 
         IPAddress ip(rec.ip[0], rec.ip[1], rec.ip[2], rec.ip[3]);
         std::array<uint8_t, 6> mac;
@@ -140,11 +155,12 @@ size_t loadMonitoredDevices(MonitoredDevice *out[], size_t maxDevices) {
         // Spread the initial pings evenly across one ping interval.
         const unsigned long initialPingDelayMs =
             (static_cast<unsigned long>(loaded) * DEFAULT_PING_INTERVAL_MS) /
-            static_cast<unsigned long>(deviceLimit);
+            static_cast<unsigned long>(validCount);
 
-        out[loaded++] = new MonitoredDevice(
+        out[slot] = new MonitoredDevice(
             ip, String(rec.name), DEFAULT_PING_INTERVAL_MS,
             DEFAULT_OFFLINE_THRESHOLD_MS, mac, initialPingDelayMs);
+        loaded++;
     }
 
     Serial.printf("Loaded %u device(s) from NVS\n",
