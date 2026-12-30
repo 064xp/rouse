@@ -6,8 +6,6 @@
 #include "wifi_helper.h"
 #include "wifi_provisioning.h"
 
-static MonitoredDevice *devices[deviceStore::MAX_DEVICES] = {nullptr};
-
 void setup() {
     Serial.begin(115200);
 
@@ -25,7 +23,7 @@ void setup() {
         Serial.println("No WiFi credentials stored");
     }
 
-    loadMonitoredDevices(devices, deviceStore::MAX_DEVICES);
+    loadMonitoredDevices();
 
     webUi::begin();
 }
@@ -37,7 +35,7 @@ void loop() {
 
     // Ping at most one device per loop iteration.
     for (size_t slot = 0; slot < deviceStore::MAX_DEVICES; slot++) {
-        MonitoredDevice *device = devices[slot];
+        MonitoredDevice *device = monitoredDeviceAt(slot);
         if (device != nullptr && device->isPingDue(pingNow)) {
             device->ping();
             break;
@@ -50,7 +48,7 @@ void loop() {
 
     // WoL checks are non-blocking.
     for (size_t slot = 0; slot < deviceStore::MAX_DEVICES; slot++) {
-        MonitoredDevice *device = devices[slot];
+        MonitoredDevice *device = monitoredDeviceAt(slot);
         if (device != nullptr) {
             device->serviceWol(wolNow);
         }

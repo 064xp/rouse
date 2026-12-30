@@ -10,36 +10,235 @@
 <main class="stage">
   <header class="stage-header">
     <div class="stage-copy">
-      <p class="eyebrow"><span class="status-dot status-dot--live" aria-hidden="true"></span>Monitoring Active</p>
+      <p class="eyebrow" id="monitoring-status" role="status" aria-live="polite"><span class="status-dot status-dot--offline" id="monitoring-dot" aria-hidden="true"></span><span id="monitoring-label">Checking ESP status...</span></p>
       <h1 class="section-heading">Rouse Devices</h1>
-      <p class="lede">Device management interface.</p>
     </div>
     <div class="actions">
       <button class="action" id="add-device" type="button" aria-label="Add device">Add Device<span class="action-dot" aria-hidden="true"></span></button>
     </div>
   </header>
-  <div class="bezel">
-    <section class="dark-panel">
-      <div class="table-wrap">
-        <table class="device-table">
-          <thead>
-            <tr><th>Name</th><th>IP</th><th>MAC</th><th>Status</th><th>Actions</th></tr>
-          </thead>
-          <tbody id="devices"></tbody>
-        </table>
+  <section class="add-panel" id="add-device-panel" hidden>
+    <p class="technical-label">New Device</p>
+    <form class="form" id="add-device-form">
+      <div>
+        <label class="field-label" for="device-name">Name</label>
+        <input class="field" id="device-name" name="name" required maxlength="31" autocomplete="off">
       </div>
-    </section>
-  </div>
-  <p id="message" class="detail">Device list and controls coming soon.</p>
+      <div class="form-row">
+        <div>
+          <label class="field-label" for="device-ip">IP address</label>
+          <input class="field" id="device-ip" name="ip" required placeholder="192.168.1.82" inputmode="decimal" autocomplete="off">
+        </div>
+        <div>
+          <label class="field-label" for="device-mac">MAC address (optional)</label>
+          <input class="field" id="device-mac" name="mac" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off">
+        </div>
+      </div>
+      <p id="add-error" class="detail" role="alert" hidden></p>
+      <div class="actions">
+        <button class="action" type="submit">Add Device<span class="action-dot" aria-hidden="true"></span></button>
+        <button class="secondary-button" id="cancel-add" type="button">Cancel</button>
+      </div>
+    </form>
+  </section>
+  <p id="message" class="detail">Loading devices...</p>
+  <section class="device-grid" id="devices" aria-live="polite"></section>
 </main>
-<template id="device-row-template">
-  <tr>
-    <td class="device-name"></td>
-    <td class="device-ip"></td>
-    <td class="device-mac"></td>
-    <td><span class="status-dot" aria-hidden="true"></span><span class="device-status small-label"></span></td>
-    <td><button class="secondary-button row-action" type="button" aria-label="Remove device">Remove</button></td>
-  </tr>
+<template id="device-card-template">
+  <article class="device-card">
+    <header class="device-card-header">
+      <h2 class="device-card-name"></h2>
+      <span class="device-card-status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span class="device-status small-label"></span>
+      </span>
+    </header>
+    <dl class="device-metrics">
+      <div><dt class="small-label">IP</dt><dd class="device-ip"></dd></div>
+      <div><dt class="small-label">MAC</dt><dd class="device-mac"></dd></div>
+      <div><dt class="small-label">Slot</dt><dd class="device-slot"></dd></div>
+    </dl>
+    <div class="device-card-actions">
+      <button class="secondary-button row-action remove-device" type="button">Remove</button>
+    </div>
+  </article>
 </template>
+<script>
+const devicesGrid = document.getElementById('devices');
+const message = document.getElementById('message');
+const addButton = document.getElementById('add-device');
+const addPanel = document.getElementById('add-device-panel');
+const addForm = document.getElementById('add-device-form');
+const addError = document.getElementById('add-error');
+const cancelAdd = document.getElementById('cancel-add');
+const cardTemplate = document.getElementById('device-card-template');
+const monitoringDot = document.getElementById('monitoring-dot');
+const monitoringLabel = document.getElementById('monitoring-label');
+const REQUEST_TIMEOUT_MS = 3000;
+let lastDevicesSnapshot = null;
+
+function setMonitoringActive(active) {
+  monitoringDot.classList.toggle('status-dot--live', active);
+  monitoringDot.classList.toggle('status-dot--offline', !active);
+  monitoringLabel.textContent =
+    active ? 'Monitoring Active' : 'ESP Unreachable — Monitoring Inactive';
+  document.title = active ? 'Rouse Devices' : 'ESP Unreachable — Rouse Devices';
+}
+
+async function fetchWithTimeout(url, options = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function showAddError(text) {
+  if (!text) {
+    addError.hidden = true;
+    addError.textContent = '';
+    return;
+  }
+  addError.hidden = false;
+  addError.textContent = text;
+}
+
+function openAddPanel() {
+  addPanel.hidden = false;
+  showAddError('');
+  document.getElementById('device-name').focus();
+}
+
+function closeAddPanel() {
+  addPanel.hidden = true;
+  addForm.reset();
+  showAddError('');
+}
+
+async function loadDevices() {
+  try {
+    const response = await fetchWithTimeout('/api/devices');
+    if (!response.ok) throw new Error('Request failed');
+    setMonitoringActive(true);
+    const devices = await response.json();
+    const snapshot = JSON.stringify(devices);
+    if (snapshot === lastDevicesSnapshot) {
+      if (devices.length === 0) {
+        message.hidden = false;
+        message.textContent = 'No devices configured.';
+      } else {
+        message.hidden = true;
+      }
+      return;
+    }
+    lastDevicesSnapshot = snapshot;
+
+    devicesGrid.replaceChildren();
+    if (devices.length === 0) {
+      message.hidden = false;
+      message.textContent = 'No devices configured.';
+      return;
+    }
+
+    message.hidden = true;
+    for (const device of devices) {
+      const fragment = cardTemplate.content.cloneNode(true);
+      fragment.querySelector('.device-card-name').textContent = device.name;
+      fragment.querySelector('.device-ip').textContent = device.ip;
+      fragment.querySelector('.device-mac').textContent =
+        device.mac || 'RESOLVING';
+      fragment.querySelector('.device-slot').textContent =
+        String(device.slot).padStart(2, '0');
+      fragment.querySelector('.device-status').textContent =
+        device.online ? 'ONLINE' : 'OFFLINE';
+
+      const dot = fragment.querySelector('.status-dot');
+      if (!device.online) dot.classList.add('status-dot--offline');
+
+      const removeButton = fragment.querySelector('.remove-device');
+      removeButton.dataset.slot = device.slot;
+      removeButton.setAttribute('aria-label', 'Remove ' + device.name);
+      devicesGrid.appendChild(fragment);
+    }
+  } catch (error) {
+    setMonitoringActive(false);
+    message.hidden = false;
+    message.textContent = 'ESP unreachable — monitoring inactive.';
+  }
+}
+
+addButton.addEventListener('click', () => {
+  if (addPanel.hidden) openAddPanel(); else closeAddPanel();
+});
+cancelAdd.addEventListener('click', closeAddPanel);
+
+addForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  showAddError('');
+
+  const body = new URLSearchParams({
+    name: document.getElementById('device-name').value.trim(),
+    ip: document.getElementById('device-ip').value.trim(),
+    mac: document.getElementById('device-mac').value.trim()
+  });
+
+  try {
+    const response = await fetchWithTimeout('/api/devices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString()
+    });
+    setMonitoringActive(true);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      showAddError(data.error || 'Failed to add device.');
+      return;
+    }
+    closeAddPanel();
+    await loadDevices();
+  } catch (error) {
+    setMonitoringActive(false);
+    showAddError('ESP unreachable.');
+  }
+});
+
+devicesGrid.addEventListener('click', async (event) => {
+  const button = event.target.closest('.remove-device');
+  if (!button) return;
+
+  const card = button.closest('.device-card');
+  const name = card.querySelector('.device-card-name').textContent;
+  if (!window.confirm('Remove ' + name + '?')) return;
+
+  try {
+    const response = await fetchWithTimeout(
+      '/api/devices/' + encodeURIComponent(button.dataset.slot),
+      { method: 'DELETE' }
+    );
+    setMonitoringActive(true);
+    if (!response.ok) {
+      message.hidden = false;
+      message.textContent = 'Failed to remove device.';
+      return;
+    }
+    await loadDevices();
+  } catch (error) {
+    setMonitoringActive(false);
+    message.hidden = false;
+    message.textContent = 'ESP unreachable — monitoring inactive.';
+  }
+});
+
+async function pollDevices() {
+  if (!document.hidden) {
+    await loadDevices();
+  }
+  setTimeout(pollDevices, 2000);
+}
+
+pollDevices();
+</script>
 </body>
 </html>

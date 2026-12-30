@@ -34,6 +34,10 @@ class MonitoredDevice {
     // Returns the device's MAC address (all zeros if ARP resolution failed).
     const std::array<uint8_t, 6> &mac() const { return mac_; }
 
+    const IPAddress &ip() const { return ip_; }
+    const String &name() const { return name_; }
+    bool isOnline() const { return online_; }
+
   private:
     // Returns true if any byte of the MAC address is non-zero.
     bool isMacSet() const;
@@ -54,7 +58,17 @@ class MonitoredDevice {
     bool online_;
 };
 
-// Loads persisted device records from NVS into the slot-indexed array out
-// (out[slot] is nullptr for empty slots). Returns the number loaded.
-// into out. Returns the number of devices loaded.
-size_t loadMonitoredDevices(MonitoredDevice *out[], size_t maxDevices);
+// Loads persisted device records from NVS into runtime slots. Returns the
+// number of devices loaded.
+size_t loadMonitoredDevices();
+
+// Returns the runtime device in slot, or nullptr if the slot is empty.
+MonitoredDevice *monitoredDeviceAt(size_t slot);
+
+// Creates a runtime device in slot. Returns false if the slot is invalid or
+// already occupied.
+bool addMonitoredDevice(uint8_t slot, const IPAddress &ip, const String &name,
+                        const std::array<uint8_t, 6> &mac);
+
+// Destroys the runtime device in slot (does not modify NVS).
+void removeMonitoredDevice(size_t slot);

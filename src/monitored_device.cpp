@@ -12,6 +12,8 @@ static constexpr unsigned long DEFAULT_PING_INTERVAL_MS = 5000;
 static constexpr unsigned long DEFAULT_OFFLINE_THRESHOLD_MS = 30000;
 static constexpr unsigned long MAC_RESOLVE_TIMEOUT_MS = 200;
 
+static MonitoredDevice *devices[deviceStore::MAX_DEVICES] = {nullptr};
+
 MonitoredDevice::MonitoredDevice(const IPAddress &ip,
                                  const String &name,
                                  unsigned long pingIntervalMs,
@@ -119,22 +121,15 @@ void MonitoredDevice::serviceWol(unsigned long now) {
     lastWoLPacketAt_ = now;
 }
 
-size_t loadMonitoredDevices(MonitoredDevice *out[], size_t maxDevices) {
-    if (out == nullptr || maxDevices == 0) {
-        return 0;
-    }
-
-    const size_t slotLimit =
-        maxDevices < deviceStore::MAX_DEVICES ? maxDevices
-                                              : deviceStore::MAX_DEVICES;
-
-    for (size_t slot = 0; slot < slotLimit; slot++) {
-        out[slot] = nullptr;
+size_t loadMonitoredDevices() {
+    for (size_t slot = 0; slot < deviceStore::MAX_DEVICES; slot++) {
+        delete devices[slot];
+        devices[slot] = nullptr;
     }
 
     // Count valid records first so initial pings can be staggered evenly.
     size_t validCount = 0;
-    for (size_t slot = 0; slot < slotLimit; slot++) {
+    for (size_t slot = 0; slot < deviceStore::MAX_DEVICES; slot++) {
         deviceStore::DeviceRecord rec;
         if (deviceStore::load(static_cast<uint8_t>(slot), rec)) {
             validCount++;
@@ -142,7 +137,7 @@ size_t loadMonitoredDevices(MonitoredDevice *out[], size_t maxDevices) {
     }
 
     size_t loaded = 0;
-    for (size_t slot = 0; slot < slotLimit; slot++) {
+    for (size_t slot = 0; slot < deviceStore::MAX_DEVICES; slot++) {
         deviceStore::DeviceRecord rec;
         if (!deviceStore::load(static_cast<uint8_t>(slot), rec)) {
             continue;
@@ -157,7 +152,7 @@ size_t loadMonitoredDevices(MonitoredDevice *out[], size_t maxDevices) {
             (static_cast<unsigned long>(loaded) * DEFAULT_PING_INTERVAL_MS) /
             static_cast<unsigned long>(validCount);
 
-        out[slot] = new MonitoredDevice(
+        devices[slot] = new MonitoredDevice(
             ip, String(rec.name), DEFAULT_PING_INTERVAL_MS,
             DEFAULT_OFFLINE_THRESHOLD_MS, mac, initialPingDelayMs);
         loaded++;
@@ -166,4 +161,29 @@ size_t loadMonitoredDevices(MonitoredDevice *out[], size_t maxDevices) {
     Serial.printf("Loaded %u device(s) from NVS\n",
                   static_cast<unsigned>(loaded));
     return loaded;
+}
+
+MonitoredDevice *monitoredDeviceAt(size_t slot) {
+    if (slot >= deviceStore::MAX_DEVICES) {
+        return nullptr;
+    }
+    return devices[slot];
+}
+
+bool addMonitoredDevice(uint8_t slot, const IPAddress &ip, const String &name,
+                        const std::array<uint8_t, 6> &mac) {
+    if (slot >= deviceStore::MAX_DEVICES || devices[slot] != nullptr) {
+        return false;
+    }
+    devices[slot] = new MonitoredDevice(
+        ip, name, DEFAULT_PING_INTERVAL_MS, DEFAULT_OFFLINE_THRESHOLD_MS, mac);
+    return devices[slot] != nullptr;
+}
+
+void removeMonitoredDevice(size_t slot) {
+    if (slot >= deviceStore::MAX_DEVICES) {
+        return;
+    }
+    delete devices[slot];
+    devices[slot] = nullptr;
 }
